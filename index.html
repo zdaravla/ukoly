@@ -27,6 +27,13 @@ header{position:sticky;top:0;z-index:5;background:var(--papir);padding:calc(env(
   border-bottom:1px solid var(--linka)}
 .radek-hlav{display:flex;align-items:center;gap:8px}
 h1{font-size:28px;font-weight:700;letter-spacing:-.3px;margin:0;flex:1}
+.ikon.hl{background:var(--modra);border-color:var(--modra);color:#fff;font-weight:600}
+.ukol[data-s="Nové"]{--pruh:#5B8AC4}
+dialog textarea{width:100%;min-height:110px;font:inherit;padding:10px;border:1px solid var(--linka);border-radius:8px;resize:vertical}
+.volby{display:flex;flex-wrap:wrap;gap:8px}
+.volby button{height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--linka);background:var(--papir);cursor:pointer;font-size:15px}
+.volby button[aria-pressed=true]{background:var(--modra);border-color:var(--modra);color:#fff}
+.volby input{width:auto;height:40px}
 .ikon{border:0;background:var(--list);border:1px solid var(--linka);border-radius:999px;min-width:44px;height:44px;
   padding:0 14px;font-size:16px;cursor:pointer}
 .stav{font-size:14px;color:var(--seda);margin-top:4px;min-height:20px}
@@ -124,6 +131,7 @@ dialog p{color:var(--seda);font-size:15px;margin:4px 0}
 <header>
   <div class="radek-hlav">
     <h1>Úkoly</h1>
+    <button class="ikon hl" id="novy" aria-label="Nový úkol">+ Nový</button>
     <button class="ikon" id="obnovit" aria-label="Načíst znovu">↻</button>
     <button class="ikon" id="nastaveni" aria-label="Nastavení">Nastavení</button>
   </div>
@@ -135,6 +143,27 @@ dialog p{color:var(--seda);font-size:15px;margin:4px 0}
   <aside id="panel" aria-label="Výběr"></aside>
   <main id="seznam"></main>
 </div>
+
+<dialog id="dlgNovy">
+  <form method="dialog">
+    <h2>Nový úkol</h2>
+    <p>Napište nebo nadiktujte, co je potřeba udělat. Do dílny ho zařadí Claude.</p>
+    <label for="novyText">Co udělat</label>
+    <textarea id="novyText" placeholder="např. Zavolat Dudkovi kvůli tloušťce izolantů"></textarea>
+    <label>Termín</label>
+    <div class="volby" id="novyTermin">
+      <button type="button" data-term="">Bez termínu</button>
+      <button type="button" data-term="dnes">Dnes</button>
+      <button type="button" data-term="zitra">Zítra</button>
+      <button type="button" data-term="tyden">Do pátku</button>
+      <input type="date" id="novyDatum" aria-label="Jiné datum">
+    </div>
+    <div class="tlac">
+      <button value="zrusit">Zrušit</button>
+      <button value="ulozit" class="hl">Přidat úkol</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlg">
   <form method="dialog">
@@ -156,7 +185,7 @@ dialog p{color:var(--seda);font-size:15px;margin:4px 0}
 "use strict";
 const REPO = "zdaravla/infoc";
 const API = `https://api.github.com/repos/${REPO}/contents/`;
-const OTEVRENE = ["Spěchá", "Po termínu", "Do 3 dnů", "Do týdne"];
+const OTEVRENE = ["Nové", "Spěchá", "Po termínu", "Do 3 dnů", "Do týdne"];
 const ZN = {hotovo: "Hotovo", neaktualni: "Neaktuální", specha: "Spěchá"};
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -206,6 +235,8 @@ async function nacti(tiche) {
 
 // ---------------- značky
 function oznac(klic, z) {
+  const mist = nove.find(n => "NOVÉ:" + n.uid === klic && !n.odeslano);
+  if (mist && z !== "specha") { nove = nove.filter(n => n !== mist); ls.set("nove", nove); toast("Nový úkol odebrán"); vykresli(); return; }
   const m = znacky[klic];
   if (m && m.znacka === z) {                      // druhé klepnutí = zpět
     if (!m.odeslano) delete znacky[klic];
@@ -218,7 +249,40 @@ function oznac(klic, z) {
   clearTimeout(oznac.t); oznac.t = setTimeout(odesli, 8000);   // 8 s na rozmyšlenou
 }
 
+let nove = ls.get("nove", []);               // vlastní nové úkoly: {uid, text, termin, cas, odeslano}
+
+function iso(d) { const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }
+function jmenoSouboru(ted) {
+  const p = n => String(n).padStart(2, "0");
+  return `${String(ted.getFullYear()).slice(2)}${p(ted.getMonth()+1)}${p(ted.getDate())}_${p(ted.getHours())}${p(ted.getMinutes())}${p(ted.getSeconds())}_${zarizeni().replace(/\W+/g, "")}.json`;
+}
+async function zapis(cesta, obsahJson, zprava) {
+  const obsah = btoa(unescape(encodeURIComponent(JSON.stringify(obsahJson, null, 1))));
+  const r = await fetch(API + cesta, {method: "PUT", headers: hlavicky({"Content-Type": "application/json"}),
+    body: JSON.stringify({message: zprava, content: obsah})});
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "Klíč nemá právo zápisu (Contents: Read and write)." : `Odeslání selhalo (${r.status}).`);
+}
+async function odesliNove() {
+  const fronta = nove.filter(n => !n.odeslano);
+  if (!fronta.length || !tok() || !navigator.onLine) return;
+  const ted = new Date();
+  try {
+    await zapis("inbox/nove/" + jmenoSouboru(ted), fronta.map(n => ({uid: n.uid, text: n.text, termin: n.termin, cas: n.cas, zarizeni: zarizeni()})),
+      `Úkoly: ${fronta.length} nových z ${zarizeni()}`);
+    const cas = ted.toISOString().slice(0, 16);
+    fronta.forEach(n => n.odeslano = cas); ls.set("nove", nove);
+    toast(`Nový úkol odeslán`);
+  } catch (e) { toast(e.message); }
+  vykresli();
+}
+function pridejNovy(text, termin) {
+  const uid = "n" + Date.now().toString(36).slice(-6);
+  nove.push({uid, text, termin: termin || null, cas: new Date().toISOString()});
+  ls.set("nove", nove); vykresli(); odesliNove();
+}
+
 async function odesli() {
+  odesliNove();
   const fronta = Object.entries(znacky).filter(([, v]) => !v.odeslano);
   if (!fronta.length || !tok() || !navigator.onLine) { stav(); return; }
   const tel = fronta.map(([klic, v]) => ({klic, znacka: v.znacka, cas: v.cas, zarizeni: zarizeni()}));
@@ -239,8 +303,15 @@ async function odesli() {
 
 // ---------------- zobrazení
 function ukolyAktualni() {
-  if (!data) return [];
-  return data.ukoly.map(u => {
+  const vytv = data ? data.vytvoreno || "" : "";
+  // vlastní nové, které server ještě nezná (neodeslané, nebo odeslané po vytvoření přehledu)
+  nove = nove.filter(n => !n.odeslano || n.odeslano >= vytv);
+  ls.set("nove", nove);
+  const known = new Set(data ? data.ukoly.map(u => u.klic) : []);
+  const mistni = nove.filter(n => !known.has("NOVÉ:" + n.uid)).map(n => ({klic: "NOVÉ:" + n.uid, dilna: "NOVÉ", kontext: n.odeslano ? "čeká na zařazení do dílny" : "zatím jen v tomto zařízení",
+    id: n.uid, ukol: n.text, skupina: "Nové", termin: n.termin, kdo: "", priorita: "", stav: "nový"}));
+  if (!data) return mistni.map(u => ({...u, z: (znacky[u.klic] || {}).znacka}));
+  return mistni.concat(data.ukoly).map(u => {
     const m = znacky[u.klic], z = m && m.znacka;
     const skupina = z === "specha" ? "Spěchá" : (z === "nespecha" && u.skupina === "Spěchá" ? (u.termin ? "Později" : "Bez termínu") : u.skupina);
     return {...u, skupina, z};
@@ -265,7 +336,8 @@ function nastavFiltr(typ, hodnota) { filtr = {typ, hodnota}; ls.set("filtr", fil
 function vykresli() {
   stav();
   const vse = ukolyAktualni();
-  const skup = (data && data.skupiny) || OTEVRENE;
+  let skup = ((data && data.skupiny) || OTEVRENE).slice();
+  if (!skup.includes("Nové")) skup.unshift("Nové");
   const pocty = Object.fromEntries(skup.map(s => [s, vse.filter(u => u.skupina === s).length]));
 
   // čipy (iPhone)
@@ -278,10 +350,10 @@ function vykresli() {
     <h3>Podle naléhavosti</h3>` +
     skup.filter(s => pocty[s]).map(s => `<button data-t="skupina" data-h="${esc(s)}" aria-pressed="${filtr.typ === "skupina" && filtr.hodnota === s}">${esc(s)}<span class="n">${pocty[s]}</span></button>`).join("") +
     `<h3>Podle dílny</h3>` +
-    Object.keys(dilny).sort().map(d => `<button data-t="dilna" data-h="${esc(d)}" aria-pressed="${filtr.typ === "dilna" && filtr.hodnota === d}"><span>${esc(d)}<small>${esc((data.dilny || {})[d] || "")}</small></span><span class="n">${dilny[d]}</span></button>`).join("");
+    Object.keys(dilny).sort().map(d => `<button data-t="dilna" data-h="${esc(d)}" aria-pressed="${filtr.typ === "dilna" && filtr.hodnota === d}"><span>${esc(d)}<small>${esc(((data && data.dilny) || {})[d] || (d === "NOVÉ" ? "čeká na zařazení" : ""))}</small></span><span class="n">${dilny[d]}</span></button>`).join("");
   document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => nastavFiltr(b.dataset.t, b.dataset.h || null));
 
-  if (!data) {
+  if (!data && !vse.length) {
     $("seznam").innerHTML = `<p class="prazdne">${tok() ? "Načítám…" : "Pro zobrazení úkolů vložte v Nastavení přístupový klíč GitHub."}</p>`;
     return;
   }
@@ -330,6 +402,23 @@ $("dlg").addEventListener("close", () => {
   if ($("dlg").returnValue !== "ulozit") return;
   ls.set("token", $("tok").value.trim()); ls.set("zarizeni", $("zar").value.trim());
   nacti();
+});
+let novyTermin = "";
+$("novy").onclick = () => { $("novyText").value = ""; $("novyDatum").value = ""; novyTermin = ""; oznacTermin(); $("dlgNovy").showModal(); $("novyText").focus(); };
+function oznacTermin() { document.querySelectorAll("#novyTermin button").forEach(b => b.setAttribute("aria-pressed", b.dataset.term === novyTermin && !$("novyDatum").value)); }
+document.querySelectorAll("#novyTermin button").forEach(b => b.onclick = () => { novyTermin = b.dataset.term; $("novyDatum").value = ""; oznacTermin(); });
+$("novyDatum").onchange = () => { novyTermin = ""; oznacTermin(); };
+$("dlgNovy").addEventListener("close", () => {
+  if ($("dlgNovy").returnValue !== "ulozit") return;
+  const text = $("novyText").value.trim();
+  if (!text) { toast("Úkol je prázdný, nic se nepřidalo"); return; }
+  const d = new Date();
+  let t = $("novyDatum").value || null;
+  if (novyTermin === "dnes") t = iso(d);
+  if (novyTermin === "zitra") { d.setDate(d.getDate() + 1); t = iso(d); }
+  if (novyTermin === "tyden") { d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7)); t = iso(d); }
+  pridejNovy(text, t);
+  toast("Úkol přidán");
 });
 $("obnovit").onclick = () => nacti();
 window.addEventListener("online", () => odesli());

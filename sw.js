@@ -1,5 +1,5 @@
 // Úkoly – INFOC: offline obal aplikace. Data úkolů se ukládají v aplikaci (localStorage), ne zde.
-const VERZE = "ukoly-v1";
+const VERZE = "ukoly-v2";
 const SOUBORY = ["./", "index.html", "manifest.webmanifest", "ikona-180.png", "ikona-192.png", "ikona-512.png"];
 
 self.addEventListener("install", e => {
