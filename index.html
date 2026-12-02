@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Úkoly">
+<meta name="theme-color" content="#1F3A5F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikona-180.png">
+<title>Úkoly – INFOC</title>
+<style>
+:root{
+  --papir:#F6F7F5; --list:#FFFFFF; --inkoust:#1A2530; --modra:#1F3A5F; --modra-svetla:#E3EAF2;
+  --seda:#6B7682; --linka:#D9DEE3; --cervena:#B3261E; --oranzova:#B86200; --zelena:#2E7D4F;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--papir);color:var(--inkoust);
+  font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #5B8AC4;outline-offset:2px}
+
+/* záhlaví */
+header{position:sticky;top:0;z-index:5;background:var(--papir);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;
+  border-bottom:1px solid var(--linka)}
+.radek-hlav{display:flex;align-items:center;gap:8px}
+h1{font-size:28px;font-weight:700;letter-spacing:-.3px;margin:0;flex:1}
+.ikon{border:0;background:var(--list);border:1px solid var(--linka);border-radius:999px;min-width:44px;height:44px;
+  padding:0 14px;font-size:16px;cursor:pointer}
+.stav{font-size:14px;color:var(--seda);margin-top:4px;min-height:20px}
+.stav b{color:var(--inkoust);font-weight:600}
+.stav button{border:0;background:none;color:var(--modra);font-weight:600;padding:0 0 0 6px;cursor:pointer;font-size:14px}
+.pruh{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.pruh::-webkit-scrollbar{display:none}
+.cip{flex:none;border:1px solid var(--linka);background:var(--list);border-radius:999px;height:36px;padding:0 14px;
+  font-size:15px;cursor:pointer;white-space:nowrap}
+.cip[aria-pressed=true]{background:var(--modra);border-color:var(--modra);color:#fff}
+.cip .n{opacity:.7;margin-left:4px}
+
+/* rozvržení */
+.plocha{display:block}
+aside{display:none}
+main{padding:4px 12px calc(env(safe-area-inset-bottom) + 40px)}
+
+/* skupiny */
+.skupina{margin-top:18px}
+.skupina>summary{list-style:none;display:flex;align-items:baseline;gap:10px;cursor:pointer;padding:6px 4px}
+.skupina>summary::-webkit-details-marker{display:none}
+.skupina>summary h2{margin:0;font-size:21px;font-weight:700}
+.skupina>summary .pocet{color:var(--seda);font-size:17px}
+.skupina>summary .sip{margin-left:auto;color:var(--seda);transition:transform .15s}
+.skupina[open]>summary .sip{transform:rotate(90deg)}
+
+/* úkol – levý pruh = naléhavost, jako revizní čára ve výkresu */
+.ukol{position:relative;background:var(--list);border:1px solid var(--linka);border-radius:var(--r);
+  margin:8px 0;padding:12px 12px 10px 18px;overflow:hidden}
+.ukol::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--pruh,var(--linka))}
+.ukol[data-s="Spěchá"]{--pruh:var(--cervena)}
+.ukol[data-s="Po termínu"]{--pruh:var(--cervena)}
+.ukol[data-s="Do 3 dnů"]{--pruh:var(--oranzova)}
+.ukol[data-s="Do týdne"]{--pruh:#D9A23A}
+.ukol[data-s="Později"]{--pruh:var(--modra)}
+.kontext{font-size:14px;color:var(--modra);font-weight:600;line-height:1.3}
+.kontext span{font-weight:400;color:var(--seda)}
+.text{font-size:17px;margin:3px 0 4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.ukol.cely .text{-webkit-line-clamp:unset;display:block}
+.meta{font-size:14px;color:var(--seda);display:flex;flex-wrap:wrap;gap:4px 14px}
+.meta .term{font-weight:600;color:var(--inkoust)}
+.ukol[data-s="Po termínu"] .meta .term{color:var(--cervena)}
+.akce{display:flex;gap:8px;margin-top:10px}
+.akce button{flex:1;height:44px;border-radius:8px;border:1px solid var(--linka);background:var(--papir);
+  font-size:16px;font-weight:600;cursor:pointer}
+.akce .h{color:var(--zelena)} .akce .n{color:var(--seda)} .akce .s{color:var(--cervena)}
+.akce button[aria-pressed=true].h{background:var(--zelena);border-color:var(--zelena);color:#fff}
+.akce button[aria-pressed=true].n{background:var(--seda);border-color:var(--seda);color:#fff}
+.akce button[aria-pressed=true].s{background:var(--cervena);border-color:var(--cervena);color:#fff}
+.ukol.oznacen[data-z=hotovo] .text,.ukol.oznacen[data-z=neaktualni] .text{text-decoration:line-through;color:var(--seda)}
+.znacka{font-size:13px;color:var(--seda);margin-top:6px}
+.prazdne{color:var(--seda);padding:30px 8px;text-align:center}
+.vice{display:block;width:100%;margin:6px 0;height:44px;border:1px dashed var(--linka);background:none;border-radius:8px;
+  color:var(--modra);font-weight:600;cursor:pointer}
+
+/* nastavení */
+dialog{border:0;border-radius:14px;padding:20px;width:min(520px,92vw);color:var(--inkoust)}
+dialog::backdrop{background:rgba(20,30,40,.35)}
+dialog h2{margin:0 0 6px;font-size:22px}
+dialog label{display:block;font-weight:600;margin:14px 0 4px}
+dialog input{width:100%;height:44px;font:inherit;padding:0 10px;border:1px solid var(--linka);border-radius:8px}
+dialog p{color:var(--seda);font-size:15px;margin:4px 0}
+.tlac{display:flex;gap:10px;margin-top:18px;justify-content:flex-end}
+.tlac button{height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--linka);background:var(--papir);cursor:pointer;font-weight:600}
+.tlac .hl{background:var(--modra);border-color:var(--modra);color:#fff}
+
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);
+  background:var(--inkoust);color:#fff;padding:10px 16px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;
+  transition:opacity .2s}
+.toast.vid{opacity:1}
+
+/* iPad a širší: postranní panel se skupinami a dílnami */
+@media (min-width:760px){
+  body{font-size:18px}
+  header .pruh{display:none}
+  .plocha{display:grid;grid-template-columns:290px 1fr;min-height:calc(100vh - 100px)}
+  aside{display:block;border-right:1px solid var(--linka);padding:12px 10px;position:sticky;top:96px;
+    height:calc(100vh - 96px);overflow-y:auto}
+  aside h3{font-size:15px;color:var(--seda);font-weight:600;margin:16px 8px 6px}
+  aside button{display:flex;width:100%;text-align:left;border:0;background:none;border-radius:8px;
+    padding:10px 10px;font-size:17px;cursor:pointer;gap:8px;align-items:baseline}
+  aside button .n{margin-left:auto;color:var(--seda);font-size:15px}
+  aside button small{display:block;color:var(--seda);font-size:13px;line-height:1.25}
+  aside button[aria-pressed=true]{background:var(--modra-svetla);color:var(--modra);font-weight:600}
+  main{padding:4px 28px 60px;max-width:900px}
+  .ukol{padding:14px 16px 12px 22px}
+  .radek-ukol{display:grid;grid-template-columns:1fr 330px;gap:16px;align-items:center}
+  .akce{margin-top:0}
+  .text{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="radek-hlav">
+    <h1>Úkoly</h1>
+    <button class="ikon" id="obnovit" aria-label="Načíst znovu">↻</button>
+    <button class="ikon" id="nastaveni" aria-label="Nastavení">Nastavení</button>
+  </div>
+  <div class="stav" id="stav"></div>
+  <div class="pruh" id="cipy" role="toolbar" aria-label="Skupiny"></div>
+</header>
+
+<div class="plocha">
+  <aside id="panel" aria-label="Výběr"></aside>
+  <main id="seznam"></main>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2>Nastavení</h2>
+    <p>Úkoly se čtou z vašeho soukromého repozitáře zdaravla/infoc na GitHubu. Klíč zůstává jen v tomto zařízení.</p>
+    <label for="tok">Přístupový klíč GitHub</label>
+    <input id="tok" type="password" autocomplete="off" placeholder="github_pat_…">
+    <label for="zar">Název zařízení</label>
+    <input id="zar" type="text" placeholder="iPhone">
+    <div class="tlac">
+      <button value="zrusit">Zavřít</button>
+      <button value="ulozit" class="hl">Uložit</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const REPO = "zdaravla/infoc";
+const API = `https://api.github.com/repos/${REPO}/contents/`;
+const OTEVRENE = ["Spěchá", "Po termínu", "Do 3 dnů", "Do týdne"];
+const ZN = {hotovo: "Hotovo", neaktualni: "Neaktuální", specha: "Spěchá"};
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let data = ls.get("data", null);
+let znacky = ls.get("znacky", {});          // klic → {znacka, cas, odeslano}
+let filtr = ls.get("filtr", {typ: "vse", hodnota: null});
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("vid"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("vid"), 2600); }
+function tok() { return ls.get("token", ""); }
+function zarizeni() { return ls.get("zarizeni", "") || (Math.min(screen.width, screen.height) >= 700 ? "iPad" : "iPhone"); }
+function hlavicky(extra = {}) { return {Authorization: `Bearer ${tok()}`, "X-GitHub-Api-Version": "2022-11-28", ...extra}; }
+
+function datum(s) {
+  if (!s) return "bez termínu";
+  const d = new Date(s + "T00:00"), dnes = new Date(); dnes.setHours(0,0,0,0);
+  const r = Math.round((d - dnes) / 864e5);
+  const t = d.toLocaleDateString("cs-CZ", {weekday: "short", day: "numeric", month: "numeric"});
+  if (r === 0) return "dnes";
+  if (r === 1) return "zítra";
+  if (r < 0) return `${t} (${-r} d po)`;
+  return t;
+}
+
+// ---------------- načtení
+async function nacti(tiche) {
+  if (!tok()) { vykresli(); if (!tiche) $("dlg").showModal(); return; }
+  try {
+    const r = await fetch(API + "ukoly/ukoly.json?t=" + Date.now(), {headers: hlavicky({Accept: "application/vnd.github.raw+json"}), cache: "no-store"});
+    if (r.status === 401) throw new Error("Klíč GitHub neplatí. Vložte nový v Nastavení.");
+    if (r.status === 404) throw new Error("Přehled zatím v repozitáři není. Spusťte dispečera na počítači.");
+    if (!r.ok) throw new Error(`GitHub odpověděl ${r.status}.`);
+    data = await r.json(); ls.set("data", data);
+    // značky, které už dispečer zpracoval, se zapomenou
+    const vytv = data.vytvoreno || "";
+    for (const k of Object.keys(znacky)) if (znacky[k].odeslano && znacky[k].odeslano < vytv) delete znacky[k];
+    ls.set("znacky", znacky);
+    if (!tiche) toast("Načteno");
+  } catch (e) {
+    toast(navigator.onLine ? e.message : "Bez připojení – zobrazuji poslední stav");
+  }
+  vykresli(); odesli();
+}
+
+// ---------------- značky
+function oznac(klic, z) {
+  const m = znacky[klic];
+  if (m && m.znacka === z) {                      // druhé klepnutí = zpět
+    if (!m.odeslano) delete znacky[klic];
+    else if (z === "specha") znacky[klic] = {znacka: "nespecha", cas: new Date().toISOString()};
+    else { toast("Už odesláno. Vrátit jde v dílně na počítači."); return; }
+  } else {
+    znacky[klic] = {znacka: z, cas: new Date().toISOString()};
+  }
+  ls.set("znacky", znacky); vykresli();
+  clearTimeout(oznac.t); oznac.t = setTimeout(odesli, 8000);   // 8 s na rozmyšlenou
+}
+
+async function odesli() {
+  const fronta = Object.entries(znacky).filter(([, v]) => !v.odeslano);
+  if (!fronta.length || !tok() || !navigator.onLine) { stav(); return; }
+  const tel = fronta.map(([klic, v]) => ({klic, znacka: v.znacka, cas: v.cas, zarizeni: zarizeni()}));
+  const ted = new Date(), p = n => String(n).padStart(2, "0");
+  const jmeno = `${String(ted.getFullYear()).slice(2)}${p(ted.getMonth()+1)}${p(ted.getDate())}_${p(ted.getHours())}${p(ted.getMinutes())}${p(ted.getSeconds())}_${zarizeni().replace(/\W+/g, "")}.json`;
+  const obsah = btoa(unescape(encodeURIComponent(JSON.stringify(tel, null, 1))));
+  try {
+    const r = await fetch(API + "inbox/znacky/" + jmeno, {method: "PUT", headers: hlavicky({"Content-Type": "application/json"}),
+      body: JSON.stringify({message: `Úkoly: ${tel.length} značek z ${zarizeni()}`, content: obsah})});
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "Klíč nemá právo zápisu (Contents: Read and write)." : `Odeslání selhalo (${r.status}).`);
+    const cas = ted.toISOString().slice(0, 16);
+    for (const [k] of fronta) { znacky[k].odeslano = cas; if (znacky[k].znacka === "nespecha") znacky[k].znacka = null; }
+    ls.set("znacky", znacky);
+    toast(`Odesláno: ${tel.length}`);
+  } catch (e) { toast(e.message); }
+  vykresli();
+}
+
+// ---------------- zobrazení
+function ukolyAktualni() {
+  if (!data) return [];
+  return data.ukoly.map(u => {
+    const m = znacky[u.klic], z = m && m.znacka;
+    const skupina = z === "specha" ? "Spěchá" : (z === "nespecha" && u.skupina === "Spěchá" ? (u.termin ? "Později" : "Bez termínu") : u.skupina);
+    return {...u, skupina, z};
+  });
+}
+
+function stav() {
+  const ceka = Object.values(znacky).filter(v => !v.odeslano && v.znacka).length;
+  let t = data ? `Stav k ${new Date(data.vytvoreno).toLocaleString("cs-CZ", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})}` : "Zatím nenačteno";
+  $("stav").innerHTML = esc(t) + (ceka ? ` · <b>${ceka} čeká na odeslání</b><button id="hned">Odeslat</button>` : "");
+  if (ceka) $("hned").onclick = () => { clearTimeout(oznac.t); odesli(); };
+}
+
+function vyber(u) {
+  if (filtr.typ === "skupina") return u.skupina === filtr.hodnota;
+  if (filtr.typ === "dilna") return u.dilna === filtr.hodnota;
+  return true;
+}
+
+function nastavFiltr(typ, hodnota) { filtr = {typ, hodnota}; ls.set("filtr", filtr); vykresli(); window.scrollTo(0, 0); }
+
+function vykresli() {
+  stav();
+  const vse = ukolyAktualni();
+  const skup = (data && data.skupiny) || OTEVRENE;
+  const pocty = Object.fromEntries(skup.map(s => [s, vse.filter(u => u.skupina === s).length]));
+
+  // čipy (iPhone)
+  $("cipy").innerHTML = [`<button class="cip" data-t="vse" aria-pressed="${filtr.typ === "vse"}">Vše</button>`]
+    .concat(skup.filter(s => pocty[s]).map(s => `<button class="cip" data-t="skupina" data-h="${esc(s)}" aria-pressed="${filtr.typ === "skupina" && filtr.hodnota === s}">${esc(s)}<span class="n">${pocty[s]}</span></button>`)).join("");
+  // postranní panel (iPad)
+  const dilny = {};
+  vse.forEach(u => { dilny[u.dilna] = (dilny[u.dilna] || 0) + 1; });
+  $("panel").innerHTML = `<button data-t="vse" aria-pressed="${filtr.typ === "vse"}">Všechny úkoly<span class="n">${vse.length}</span></button>
+    <h3>Podle naléhavosti</h3>` +
+    skup.filter(s => pocty[s]).map(s => `<button data-t="skupina" data-h="${esc(s)}" aria-pressed="${filtr.typ === "skupina" && filtr.hodnota === s}">${esc(s)}<span class="n">${pocty[s]}</span></button>`).join("") +
+    `<h3>Podle dílny</h3>` +
+    Object.keys(dilny).sort().map(d => `<button data-t="dilna" data-h="${esc(d)}" aria-pressed="${filtr.typ === "dilna" && filtr.hodnota === d}"><span>${esc(d)}<small>${esc((data.dilny || {})[d] || "")}</small></span><span class="n">${dilny[d]}</span></button>`).join("");
+  document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => nastavFiltr(b.dataset.t, b.dataset.h || null));
+
+  if (!data) {
+    $("seznam").innerHTML = `<p class="prazdne">${tok() ? "Načítám…" : "Pro zobrazení úkolů vložte v Nastavení přístupový klíč GitHub."}</p>`;
+    return;
+  }
+  const vybrane = vse.filter(vyber);
+  if (!vybrane.length) { $("seznam").innerHTML = `<p class="prazdne">Tady nic není. Zvolte jinou skupinu.</p>`; return; }
+  const otevrena = ls.get("otevrene", {});
+  let h = "";
+  for (const s of skup) {
+    const sez = vybrane.filter(u => u.skupina === s);
+    if (!sez.length) continue;
+    const open = filtr.typ !== "vse" || (otevrena[s] ?? OTEVRENE.includes(s));
+    h += `<details class="skupina" data-skup="${esc(s)}" ${open ? "open" : ""}><summary><h2>${esc(s)}</h2><span class="pocet">${sez.length}</span><span class="sip" aria-hidden="true">›</span></summary>`;
+    h += sez.map(karta).join("");
+    h += `</details>`;
+  }
+  $("seznam").innerHTML = h;
+  document.querySelectorAll(".skupina").forEach(d => d.addEventListener("toggle", () => {
+    if (filtr.typ !== "vse") return;
+    const o = ls.get("otevrene", {}); o[d.dataset.skup] = d.open; ls.set("otevrene", o);
+  }));
+  document.querySelectorAll(".akce button").forEach(b => b.onclick = () => oznac(b.closest(".ukol").dataset.k, b.dataset.z));
+  document.querySelectorAll(".ukol .text").forEach(t => t.onclick = () => t.closest(".ukol").classList.toggle("cely"));
+}
+
+function karta(u) {
+  const m = znacky[u.klic];
+  const pozn = m && m.znacka && m.znacka !== "nespecha"
+    ? `<div class="znacka">${ZN[m.znacka]} · ${m.odeslano ? "odesláno" : "odešle se za chvíli, klepnutím vrátíte"}</div>` : "";
+  const kdo = u.kdo && !/^(vlad|já)/i.test(u.kdo) ? `<span>${esc(u.kdo)}</span>` : "";
+  return `<article class="ukol ${u.z ? "oznacen" : ""}" data-k="${esc(u.klic)}" data-s="${esc(u.skupina)}" data-z="${esc(u.z || "")}">
+    <div class="radek-ukol"><div>
+      <div class="kontext">${esc(u.dilna)} <span>${esc(u.kontext)}</span></div>
+      <div class="text">${esc(u.ukol)}</div>
+      <div class="meta"><span class="term">${esc(datum(u.termin))}</span><span>${esc(u.id)}</span>${kdo}</div>
+    </div>
+    <div class="akce">
+      <button class="h" data-z="hotovo" aria-pressed="${u.z === "hotovo"}">Hotovo</button>
+      <button class="n" data-z="neaktualni" aria-pressed="${u.z === "neaktualni"}">Neaktuální</button>
+      <button class="s" data-z="specha" aria-pressed="${u.z === "specha"}">Spěchá</button>
+    </div></div>${pozn}</article>`;
+}
+
+// ---------------- nastavení
+$("nastaveni").onclick = () => { $("tok").value = tok(); $("zar").value = ls.get("zarizeni", ""); $("dlg").showModal(); };
+$("dlg").addEventListener("close", () => {
+  if ($("dlg").returnValue !== "ulozit") return;
+  ls.set("token", $("tok").value.trim()); ls.set("zarizeni", $("zar").value.trim());
+  nacti();
+});
+$("obnovit").onclick = () => nacti();
+window.addEventListener("online", () => odesli());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") odesli(); else nacti(true); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+vykresli(); nacti(true);
+</script>
+</body>
+</html>
