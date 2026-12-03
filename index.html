@@ -124,6 +124,38 @@ dialog p{color:var(--seda);font-size:15px;margin:4px 0}
   .akce{margin-top:0}
   .text{font-size:18px}
 }
+/* přepínač pohledů */
+.pohledy{display:flex;background:var(--modra-svetla);border-radius:999px;padding:3px;margin-top:8px;max-width:360px}
+.pohledy button{flex:1;height:36px;border:0;border-radius:999px;background:none;font-size:15px;font-weight:600;color:var(--modra);cursor:pointer}
+.pohledy button[aria-pressed=true]{background:var(--list);box-shadow:0 1px 3px rgba(0,0,0,.15);color:var(--inkoust)}
+
+/* opakované: strom oblast → místo */
+.legenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--seda);margin:10px 4px 0}
+.legenda i,.tecka{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--b,var(--linka));margin-right:5px;vertical-align:0}
+[data-o="Po termínu"]{--b:var(--cervena)} [data-o="Teď"]{--b:var(--oranzova)} [data-o="Brzy"]{--b:#D9A23A}
+[data-o="Později"]{--b:var(--zelena)} [data-o="Neznámé"]{--b:#B8C0C8} [data-o="Mimo"]{--b:#E4E7EA}
+.oblast>summary .tecky{display:flex;gap:3px;margin-left:6px}
+.misto{margin:12px 0 2px 4px;font-size:15px;font-weight:700;color:var(--modra);display:flex;gap:8px;align-items:baseline}
+.misto span{font-weight:400;color:var(--seda);font-size:14px}
+.ukol.op::before{background:var(--b)}
+.ukol.op[data-o="Mimo"]{opacity:.6}
+.op .co{font-size:17px;font-weight:600;margin:0 0 3px;cursor:pointer}
+.op .radky{font-size:14px;color:var(--seda);display:flex;flex-wrap:wrap;gap:2px 14px}
+.op .radky b{color:var(--inkoust);font-weight:600}
+.op[data-o="Po termínu"] .dal{color:var(--cervena)}
+.stitek{font-size:12px;border:1px solid var(--linka);border-radius:999px;padding:1px 8px;color:var(--seda);white-space:nowrap}
+.stitek.navrh{border-color:#D9A23A;color:#8A6200}
+.stitek.ceka{border-color:#5B8AC4;color:var(--modra)}
+.op .akce button{flex:0 1 auto;padding:0 16px}
+.op .akce .u{color:var(--modra)}
+.mrizka{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.mrizka .cela{grid-column:1/-1}
+dialog select{width:100%;height:44px;font:inherit;padding:0 8px;border:1px solid var(--linka);border-radius:8px;background:#fff}
+dialog .vyp{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--modra-svetla);font-size:15px}
+#dlgOpak{max-height:90vh;overflow-y:auto}
+.tlac .zrus{margin-right:auto;color:var(--cervena)}
+.poz{font-size:13px;color:var(--seda);margin-top:6px}
+@media (min-width:760px){ .op .radek-ukol{grid-template-columns:1fr auto} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -134,6 +166,10 @@ dialog p{color:var(--seda);font-size:15px;margin:4px 0}
     <button class="ikon hl" id="novy" aria-label="Nový úkol">+ Nový</button>
     <button class="ikon" id="obnovit" aria-label="Načíst znovu">↻</button>
     <button class="ikon" id="nastaveni" aria-label="Nastavení">Nastavení</button>
+  </div>
+  <div class="pohledy" role="tablist" aria-label="Pohled">
+    <button id="pUkoly" role="tab">Úkoly</button>
+    <button id="pOpak" role="tab">Opakované</button>
   </div>
   <div class="stav" id="stav"></div>
   <div class="pruh" id="cipy" role="toolbar" aria-label="Skupiny"></div>
@@ -163,6 +199,43 @@ dialog p{color:var(--seda);font-size:15px;margin:4px 0}
       <button value="ulozit" class="hl">Přidat úkol</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="dlgOpak">
+  <form method="dialog" id="formOpak">
+    <h2 id="opNadpis">Opakovaný úkol</h2>
+    <p id="opKod"></p>
+    <div class="mrizka">
+      <div class="cela"><label for="op_co">Co</label><input id="op_co" placeholder="např. Vyčistit komín"></div>
+      <div><label for="op_oblast">Oblast</label><select id="op_oblast"></select></div>
+      <div><label for="op_misto">Místo</label><input id="op_misto" list="seznMista"></div>
+      <div class="cela"><label for="op_posledni">Naposledy provedeno</label>
+        <div class="volby"><input type="date" id="op_posledni"><button type="button" id="opDnes">Dnes</button><button type="button" id="opNevim">Nevím</button></div></div>
+      <div><label for="op_typ">Typ rytmu</label><select id="op_typ">
+        <option value="interval">interval</option><option value="sezónní">sezónní</option><option value="sezónní+interval">sezónní+interval</option><option value="pevný">pevný</option></select></div>
+      <div><label for="op_interval">Jak často (dny)</label><input id="op_interval" type="number" min="1" inputmode="numeric"></div>
+      <div class="cela volby" id="opIntervaly">
+        <button type="button" data-d="7">týdně</button><button type="button" data-d="30">měsíčně</button><button type="button" data-d="90">čtvrtletně</button>
+        <button type="button" data-d="182">půl roku</button><button type="button" data-d="365">ročně</button><button type="button" data-d="730">2 roky</button><button type="button" data-d="1095">3 roky</button></div>
+      <div class="cela"><label for="op_okno">Okno v roce</label><input id="op_okno" placeholder="15.10.–15.11. nebo květen–září"></div>
+      <div class="cela"><label for="op_rytmus">Rytmus slovy</label><input id="op_rytmus" placeholder="např. každých 6 měsíců"></div>
+      <div><label for="op_pocasi">Počasí</label><input id="op_pocasi" list="seznPocasi"></div>
+      <div><label for="op_kdy">Kdy</label><input id="op_kdy" list="seznKdy"></div>
+      <div><label for="op_s_kym">S kým</label><input id="op_s_kym" list="seznSkym"></div>
+      <div><label for="op_trvani">Trvání (h)</label><input id="op_trvani" type="number" step="0.25" min="0" inputmode="decimal"></div>
+      <div><label for="op_kdo">Kdo</label><input id="op_kdo" placeholder="já / Claude"></div>
+      <div><label for="op_stav">Stav</label><select id="op_stav">
+        <option>návrh</option><option>aktivní</option><option>předáno</option><option>pozastaveno</option></select></div>
+      <div class="cela"><label for="op_poznamka">Poznámka</label><input id="op_poznamka"></div>
+    </div>
+    <div class="vyp" id="opVypocet"></div>
+    <div class="tlac">
+      <button value="zrusitUkol" class="zrus" id="opZrusit">Zrušit úkol</button>
+      <button value="zavrit">Zavřít</button>
+      <button value="ulozit" class="hl">Uložit</button>
+    </div>
+  </form>
+  <datalist id="seznMista"></datalist><datalist id="seznPocasi"></datalist><datalist id="seznKdy"></datalist><datalist id="seznSkym"></datalist>
 </dialog>
 
 <dialog id="dlg">
@@ -222,6 +295,7 @@ async function nacti(tiche) {
     if (r.status === 404) throw new Error("Přehled zatím v repozitáři není. Spusťte dispečera na počítači.");
     if (!r.ok) throw new Error(`GitHub odpověděl ${r.status}.`);
     data = await r.json(); ls.set("data", data);
+    await nactiOpak();
     // značky, které už dispečer zpracoval, se zapomenou
     const vytv = data.vytvoreno || "";
     for (const k of Object.keys(znacky)) if (znacky[k].odeslano && znacky[k].odeslano < vytv) delete znacky[k];
@@ -282,7 +356,7 @@ function pridejNovy(text, termin) {
 }
 
 async function odesli() {
-  odesliNove();
+  odesliNove(); odesliOpak();
   const fronta = Object.entries(znacky).filter(([, v]) => !v.odeslano);
   if (!fronta.length || !tok() || !navigator.onLine) { stav(); return; }
   const tel = fronta.map(([klic, v]) => ({klic, znacka: v.znacka, cas: v.cas, zarizeni: zarizeni()}));
@@ -319,8 +393,9 @@ function ukolyAktualni() {
 }
 
 function stav() {
-  const ceka = Object.values(znacky).filter(v => !v.odeslano && v.znacka).length;
-  let t = data ? `Stav k ${new Date(data.vytvoreno).toLocaleString("cs-CZ", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})}` : "Zatím nenačteno";
+  const ceka = Object.values(znacky).filter(v => !v.odeslano && v.znacka).length + opakZmeny.filter(z => !z.odeslano).length;
+  const zdroj = pohled === "opak" ? opak : data;
+  let t = zdroj ? `Stav k ${new Date(zdroj.vytvoreno).toLocaleString("cs-CZ", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})}` : "Zatím nenačteno";
   $("stav").innerHTML = esc(t) + (ceka ? ` · <b>${ceka} čeká na odeslání</b><button id="hned">Odeslat</button>` : "");
   if (ceka) $("hned").onclick = () => { clearTimeout(oznac.t); odesli(); };
 }
@@ -334,6 +409,9 @@ function vyber(u) {
 function nastavFiltr(typ, hodnota) { filtr = {typ, hodnota}; ls.set("filtr", filtr); vykresli(); window.scrollTo(0, 0); }
 
 function vykresli() {
+  $("pUkoly").setAttribute("aria-pressed", pohled !== "opak");
+  $("pOpak").setAttribute("aria-pressed", pohled === "opak");
+  if (pohled === "opak") { vykresliOpak(); return; }
   stav();
   const vse = ukolyAktualni();
   let skup = ((data && data.skupiny) || OTEVRENE).slice();
@@ -396,6 +474,259 @@ function karta(u) {
     </div></div>${pozn}</article>`;
 }
 
+// ================= OPAKOVANÉ (PLAN, strom Oblast → Místo) =================
+let pohled = ls.get("pohled", "ukoly");
+let opak = ls.get("opak", null);                 // ukoly/opakovane.json
+let opakZmeny = ls.get("opakZmeny", []);         // {akce, kod, uid, pole, cas, odeslano}
+let opFiltr = ls.get("opFiltr", null);           // oblast nebo null
+const OP_SKUP = ["Po termínu", "Teď", "Brzy", "Později", "Neznámé", "Mimo"];
+const OP_POPIS = {"Po termínu": "po termínu", "Teď": "do 14 dnů / teď v okně", "Brzy": "do 2 měsíců", "Později": "později", "Neznámé": "chybí údaj", "Mimo": "zrušeno / pozastaveno"};
+const MES = {"leden":1,"únor":2,"březen":3,"duben":4,"květen":5,"červen":6,"červenec":7,"srpen":8,"září":9,"říjen":10,"listopad":11,"prosinec":12};
+
+async function nactiOpak() {
+  try {
+    const r = await fetch(API + "ukoly/opakovane.json?t=" + Date.now(), {headers: hlavicky({Accept: "application/vnd.github.raw+json"}), cache: "no-store"});
+    if (!r.ok) return;
+    opak = await r.json(); ls.set("opak", opak);
+    const vytv = opak.vytvoreno || "";
+    opakZmeny = opakZmeny.filter(z => !z.odeslano || z.odeslano >= vytv);   // zpracované zapomenout
+    ls.set("opakZmeny", opakZmeny);
+  } catch {}
+}
+
+// --- výpočet dalšího termínu (stejně jako opakovane.py)
+const dISO = d => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` : null;
+const zISO = s => s ? new Date(String(s).slice(0,10) + "T00:00") : null;
+const konecMes = m => [31,28,31,30,31,30,31,31,30,31,30,31][m-1];
+function okno(t) {
+  t = String(t || "").toLowerCase().replace(/\s/g, "");
+  if (!t) return null;
+  let m = t.match(/^(\d{1,2})\.(\d{1,2})\.?[–-](\d{1,2})\.(\d{1,2})\.?$/);
+  if (m) return [[+m[2], +m[1]], [+m[4], +m[3]]];
+  const c = t.split(/[–-]/);
+  if (c.length <= 2 && c.every(x => MES[x])) { const m2 = MES[c[c.length-1]]; return [[MES[c[0]], 1], [m2, konecMes(m2)]]; }
+  return null;
+}
+const dRok = (rok, [m, d]) => new Date(rok, m-1, Math.min(d, konecMes(m)));
+function dalsiTermin(u) {
+  const dnes = new Date(); dnes.setHours(0,0,0,0);
+  const posl = zISO(u.posledni), iv = parseFloat(u.interval) || 0, ok = okno(u.okno);
+  if (ok) {
+    const cil = posl && iv ? new Date(+posl + iv * 864e5) : null, z = (posl || dnes).getFullYear();
+    for (let rok = z - 1; rok < z + 12; rok++) {
+      const s = dRok(rok, ok[0]);
+      const e = dRok(rok + ((ok[1][0] < ok[0][0] || (ok[1][0] === ok[0][0] && ok[1][1] < ok[0][1])) ? 1 : 0), ok[1]);
+      if (posl && s <= posl) continue;
+      if (cil && e < cil) continue;
+      if (!posl && e < dnes) continue;
+      return [cil && cil > s ? cil : s, e];
+    }
+    return [null, null];
+  }
+  if (posl && iv) return [new Date(+posl + iv * 864e5), null];
+  return [null, null];
+}
+function skupinaOp(u, dal, kon) {
+  if (/^(zrušeno|pozastaveno)$/i.test(u.stav || "")) return "Mimo";
+  if (!dal) return "Neznámé";
+  const dnes = new Date(); dnes.setHours(0,0,0,0);
+  const r = (dal - dnes) / 864e5;
+  if ((kon || dal) < dnes) return "Po termínu";
+  if (r <= 14) return "Teď";
+  if (r <= 60) return "Brzy";
+  return "Později";
+}
+function opakAktualni() {
+  if (!opak) return [];
+  const mapa = new Map(opak.ukoly.map(u => [u.kod, {...u}]));
+  for (const z of opakZmeny) {
+    if (z.akce === "novy") mapa.set(z.uid, {kod: null, uid: z.uid, stav: "návrh", ...z.pole, novy: true});
+    const u = mapa.get(z.kod || z.uid);
+    if (!u) continue;
+    if (z.akce === "zrusit") u.stav = "zrušeno";
+    if (z.akce === "uprava") { Object.assign(u, z.pole); if (z.pole.posledni && /^(návrh|)$/.test(u.stav || "")) u.stav = "aktivní"; }
+    u.ceka = !z.odeslano ? "neodesláno" : "čeká na zápis";
+  }
+  return [...mapa.values()].map(u => { const [d, k] = dalsiTermin(u); return {...u, _d: d, _k: k, skupina: skupinaOp(u, d, k)}; });
+}
+
+function kdyText(d, k) {
+  if (!d) return "další termín neznámý";
+  const dnes = new Date(); dnes.setHours(0,0,0,0);
+  const f = x => x.toLocaleDateString("cs-CZ", {day: "numeric", month: "numeric", year: "numeric"});
+  const r = Math.round((d - dnes) / 864e5);
+  if (k && d <= dnes && k >= dnes) return `teď v okně (do ${f(k)})`;
+  if (r < 0) return `další ${f(d)} (${-r} d po)`;
+  if (r === 0) return "další dnes";
+  return `další ${f(d)} (za ${r < 60 ? r + " d" : Math.round(r / 30) + " měs."})`;
+}
+function rytmusText(u) {
+  const iv = parseFloat(u.interval);
+  const t = u.rytmus || (iv ? `každých ${iv} dní` : "");
+  return [t, u.okno ? `okno ${u.okno}` : ""].filter(Boolean).join(" · ");
+}
+
+function vykresliOpak() {
+  stav();
+  const vse = opakAktualni();
+  const obl = {};
+  vse.forEach(u => { (obl[u.oblast || "Bez oblasti"] ||= []).push(u); });
+  const poradi = (opak && opak.ciselniky && opak.ciselniky.Oblasti || []).filter(o => obl[o]).concat(Object.keys(obl).filter(o => !(opak && opak.ciselniky && (opak.ciselniky.Oblasti || []).includes(o))));
+  const nejhorsi = sez => OP_SKUP.find(s => sez.some(u => u.skupina === s));
+  if (opFiltr && !obl[opFiltr]) opFiltr = null;
+  $("cipy").innerHTML = [`<button class="cip" data-of="" aria-pressed="${!opFiltr}">Vše<span class="n">${vse.length}</span></button>`]
+    .concat(poradi.map(o => `<button class="cip" data-of="${esc(o)}" aria-pressed="${opFiltr === o}"><span class="tecka" data-o="${esc(nejhorsi(obl[o]))}"></span>${esc(o)}<span class="n">${obl[o].length}</span></button>`)).join("");
+  $("panel").innerHTML = `<button data-of="" aria-pressed="${!opFiltr}">Všechny oblasti<span class="n">${vse.length}</span></button><h3>Oblasti a místa</h3>` +
+    poradi.map(o => {
+      const mista = [...new Set(obl[o].map(u => u.misto || "–"))];
+      return `<button data-of="${esc(o)}" aria-pressed="${opFiltr === o}"><span><span class="tecka" data-o="${esc(nejhorsi(obl[o]))}"></span>${esc(o)}<small>${esc(mista.join(" · "))}</small></span><span class="n">${obl[o].length}</span></button>`;
+    }).join("") +
+    `<h3>Barvy</h3><div class="legenda" style="flex-direction:column">${OP_SKUP.map(s => `<span data-o="${s}"><i></i>${OP_POPIS[s]}</span>`).join("")}</div>`;
+  document.querySelectorAll("[data-of]").forEach(b => b.onclick = () => { opFiltr = b.dataset.of || null; ls.set("opFiltr", opFiltr); vykresliOpak(); window.scrollTo(0, 0); });
+
+  if (!opak) {
+    $("seznam").innerHTML = `<p class="prazdne">${tok() ? "Opakované úkoly zatím v repozitáři nejsou. Spusťte na počítači synchronizaci (ukoly_sync.py)." : "Vložte v Nastavení přístupový klíč GitHub."}</p>`;
+    return;
+  }
+  const otevrena = ls.get("opOtevrene", {});
+  let h = `<div class="legenda">${OP_SKUP.slice(0, 5).map(s => `<span data-o="${s}"><i></i>${OP_POPIS[s]}</span>`).join("")}</div>`;
+  for (const o of poradi) {
+    if (opFiltr && o !== opFiltr) continue;
+    const sez = obl[o];
+    const open = opFiltr || (otevrena[o] ?? true);
+    const tecky = OP_SKUP.slice(0, 5).map(s => sez.filter(u => u.skupina === s).map(() => `<span class="tecka" data-o="${s}"></span>`).join("")).join("");
+    h += `<details class="skupina oblast" data-obl="${esc(o)}" ${open ? "open" : ""}><summary><h2>${esc(o)}</h2><span class="pocet">${sez.length}</span><span class="tecky">${tecky}</span><span class="sip" aria-hidden="true">›</span></summary>`;
+    const mista = {};
+    sez.forEach(u => { (mista[u.misto || "–"] ||= []).push(u); });
+    for (const [m, us] of Object.entries(mista)) {
+      us.sort((a, b) => OP_SKUP.indexOf(a.skupina) - OP_SKUP.indexOf(b.skupina) || (a._d || 9e15) - (b._d || 9e15));
+      h += `<div class="misto">${esc(m)}<span>${us.length}</span></div>` + us.map(kartaOp).join("");
+    }
+    h += `</details>`;
+  }
+  h += `<button class="vice" id="opNovy2">+ Přidat opakovaný úkol${opFiltr ? " do " + esc(opFiltr) : ""}</button>`;
+  $("seznam").innerHTML = h;
+  document.querySelectorAll(".oblast").forEach(d => d.addEventListener("toggle", () => {
+    if (opFiltr) return;
+    const x = ls.get("opOtevrene", {}); x[d.dataset.obl] = d.open; ls.set("opOtevrene", x);
+  }));
+  document.querySelectorAll(".op [data-a]").forEach(b => b.onclick = () => {
+    const k = b.closest(".op").dataset.k, u = opakAktualni().find(x => (x.kod || x.uid) === k);
+    if (b.dataset.a === "upravit") otevriOpak(u);
+    if (b.dataset.a === "dnes") { zmenOpak(u, {posledni: dISO(new Date())}); toast(`${u.co}: hotovo dnes`); }
+  });
+  $("opNovy2").onclick = () => otevriOpak(null);
+}
+
+function kartaOp(u) {
+  const posl = u.posledni ? zISO(u.posledni).toLocaleDateString("cs-CZ", {day: "numeric", month: "numeric", year: "numeric"}) : "nevím";
+  const st = [];
+  if (/návrh/i.test(u.stav || "")) st.push(`<span class="stitek navrh">návrh</span>`);
+  if (u.dilna) st.push(`<span class="stitek">${esc(u.dilna)}${/předáno/i.test(u.stav || "") ? " · předáno" : ""}</span>`);
+  if (/^(zrušeno|pozastaveno)$/i.test(u.stav || "")) st.push(`<span class="stitek">${esc(u.stav)}</span>`);
+  if (u.ceka) st.push(`<span class="stitek ceka">${esc(u.ceka)}</span>`);
+  return `<article class="ukol op" data-k="${esc(u.kod || u.uid)}" data-o="${esc(u.skupina)}">
+    <div class="radek-ukol"><div>
+      <div class="co" data-a="upravit">${esc(u.co)}</div>
+      <div class="radky"><span>naposledy <b>${esc(posl)}</b></span><span class="dal"><b>${esc(kdyText(u._d, u._k))}</b></span></div>
+      <div class="radky"><span>${esc(rytmusText(u))}</span>${u.kod ? `<span>${esc(u.kod)}</span>` : ""}${st.join("")}</div>
+    </div>
+    <div class="akce"><button class="h" data-a="dnes">Hotovo dnes</button><button class="u" data-a="upravit">Upravit</button></div>
+    </div></article>`;
+}
+
+// --- úpravy
+const OP_POLE = ["co", "oblast", "misto", "posledni", "typ", "interval", "okno", "rytmus", "pocasi", "kdy", "s_kym", "trvani", "kdo", "stav", "poznamka"];
+let opUprav = null;
+function zmenOpak(u, pole) {
+  const cas = new Date().toISOString();
+  if (u && u.novy) {                       // nový, ještě nezpracovaný: upravit jeho záznam
+    const z = opakZmeny.find(x => x.uid === u.uid && x.akce === "novy");
+    if (z && !z.odeslano) { Object.assign(z.pole, pole); z.cas = cas; }
+    else opakZmeny.push({akce: "uprava", kod: null, uid: u.uid, pole, cas});
+  } else if (u) {
+    const z = opakZmeny.find(x => x.kod === u.kod && x.akce === "uprava" && !x.odeslano);
+    if (z) { Object.assign(z.pole, pole); z.cas = cas; } else opakZmeny.push({akce: "uprava", kod: u.kod, pole, cas});
+  }
+  ls.set("opakZmeny", opakZmeny); vykresli();
+  clearTimeout(zmenOpak.t); zmenOpak.t = setTimeout(odesliOpak, 4000);
+}
+async function odesliOpak() {
+  const fronta = opakZmeny.filter(z => !z.odeslano);
+  if (!fronta.length || !tok() || !navigator.onLine) return;
+  const ted = new Date();
+  try {
+    await zapis("inbox/opakovane/" + jmenoSouboru(ted), fronta.map(z => ({akce: z.akce, kod: z.kod, uid: z.uid, pole: z.pole, cas: z.cas, zarizeni: zarizeni()})),
+      `Úkoly: ${fronta.length} změn opakovaných z ${zarizeni()}`);
+    const cas = ted.toISOString().slice(0, 16);
+    fronta.forEach(z => z.odeslano = cas); ls.set("opakZmeny", opakZmeny);
+    toast(`Odesláno: ${fronta.length} změn`);
+  } catch (e) { toast(e.message); }
+  vykresli();
+}
+
+function naplnSeznam(id, hodnoty) { $(id).innerHTML = (hodnoty || []).map(v => `<option value="${esc(v)}">`).join(""); }
+function otevriOpak(u) {
+  opUprav = u;
+  const c = (opak && opak.ciselniky) || {};
+  const oblasti = (c.Oblasti || []).slice();
+  if (u && u.oblast && !oblasti.includes(u.oblast)) oblasti.push(u.oblast);
+  $("op_oblast").innerHTML = oblasti.map(o => `<option>${esc(o)}</option>`).join("");
+  naplnSeznam("seznMista", c["Místa"]); naplnSeznam("seznPocasi", c["Počasí"]); naplnSeznam("seznKdy", c["Kdy (rozvrh)"]); naplnSeznam("seznSkym", c["S kým"]);
+  const v = u || {oblast: opFiltr || oblasti[0], typ: "interval", stav: "aktivní", kdo: "já"};
+  for (const k of OP_POLE) { const e = $("op_" + k); if (e) e.value = v[k] ?? ""; }
+  if (u && u.stav && ![...$("op_stav").options].some(o => o.value === u.stav)) $("op_stav").insertAdjacentHTML("beforeend", `<option>${esc(u.stav)}</option>`);
+  $("op_stav").value = v.stav || "aktivní";
+  $("opNadpis").textContent = u ? "Upravit opakovaný úkol" : "Nový opakovaný úkol";
+  $("opKod").textContent = u ? [u.kod, u.dilna && `patří dílně ${u.dilna}`].filter(Boolean).join(" · ") : "Kód přidělí Claude při synchronizaci.";
+  $("opZrusit").style.display = u ? "" : "none";
+  prepocet(); $("dlgOpak").showModal();
+}
+function formHodnoty() {
+  const o = {};
+  for (const k of OP_POLE) { const e = $("op_" + k); if (e) o[k] = e.value.trim() === "" ? null : (e.type === "number" ? parseFloat(e.value) : e.value.trim()); }
+  return o;
+}
+function prepocet() {
+  const f = formHodnoty();
+  const [d, k] = dalsiTermin(f);
+  $("opVypocet").textContent = d ? kdyText(d, k).replace(/^další/, "Další termín:") : "Další termín se nedá spočítat – doplňte, kdy bylo naposledy, a jak často (dny) nebo okno v roce.";
+  document.querySelectorAll("#opIntervaly button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.d === f.interval)));
+}
+$("formOpak").addEventListener("input", prepocet);
+$("formOpak").addEventListener("change", prepocet);
+document.querySelectorAll("#opIntervaly button").forEach(b => b.onclick = () => { $("op_interval").value = b.dataset.d; prepocet(); });
+$("opDnes").onclick = () => { $("op_posledni").value = dISO(new Date()); prepocet(); };
+$("opNevim").onclick = () => { $("op_posledni").value = ""; prepocet(); };
+$("dlgOpak").addEventListener("close", () => {
+  const rv = $("dlgOpak").returnValue, u = opUprav;
+  if (rv === "zrusitUkol" && u) {
+    if (!confirm(`Zrušit opakovaný úkol „${u.co}“? V paměti zůstane jako zrušený.`)) return;
+    if (u.novy) {
+      const n = opakZmeny.find(z => z.uid === u.uid && z.akce === "novy");
+      if (n && !n.odeslano) opakZmeny = opakZmeny.filter(z => z.uid !== u.uid);          // ještě neodeslaný → jen zahodit
+      else opakZmeny.push({akce: "zrusit", kod: null, uid: u.uid, cas: new Date().toISOString()});
+    }
+    else opakZmeny.push({akce: "zrusit", kod: u.kod, cas: new Date().toISOString()});
+    ls.set("opakZmeny", opakZmeny); vykresli(); clearTimeout(zmenOpak.t); zmenOpak.t = setTimeout(odesliOpak, 4000);
+    toast("Úkol zrušen"); return;
+  }
+  if (rv !== "ulozit") return;
+  const f = formHodnoty();
+  if (!f.co) { toast("Chybí, co se má dělat – nic se neuložilo"); return; }
+  if (!u) {
+    opakZmeny.push({akce: "novy", uid: "o" + Date.now().toString(36).slice(-7), pole: f, cas: new Date().toISOString()});
+    ls.set("opakZmeny", opakZmeny); vykresli(); clearTimeout(zmenOpak.t); zmenOpak.t = setTimeout(odesliOpak, 4000);
+    toast("Opakovaný úkol přidán"); return;
+  }
+  const zmena = {};
+  for (const k of OP_POLE) if ((f[k] ?? null) !== (u[k] ?? null) && String(f[k] ?? "") !== String(u[k] ?? "")) zmena[k] = f[k];
+  if (!Object.keys(zmena).length) return;
+  zmenOpak(u, zmena); toast("Uloženo");
+});
+$("pUkoly").onclick = () => { pohled = "ukoly"; ls.set("pohled", pohled); vykresli(); window.scrollTo(0, 0); };
+$("pOpak").onclick = () => { pohled = "opak"; ls.set("pohled", pohled); vykresli(); window.scrollTo(0, 0); };
+
 // ---------------- nastavení
 $("nastaveni").onclick = () => { $("tok").value = tok(); $("zar").value = ls.get("zarizeni", ""); $("dlg").showModal(); };
 $("dlg").addEventListener("close", () => {
@@ -404,7 +735,7 @@ $("dlg").addEventListener("close", () => {
   nacti();
 });
 let novyTermin = "";
-$("novy").onclick = () => { $("novyText").value = ""; $("novyDatum").value = ""; novyTermin = ""; oznacTermin(); $("dlgNovy").showModal(); $("novyText").focus(); };
+$("novy").onclick = () => { if (pohled === "opak") { otevriOpak(null); return; } $("novyText").value = ""; $("novyDatum").value = ""; novyTermin = ""; oznacTermin(); $("dlgNovy").showModal(); $("novyText").focus(); };
 function oznacTermin() { document.querySelectorAll("#novyTermin button").forEach(b => b.setAttribute("aria-pressed", b.dataset.term === novyTermin && !$("novyDatum").value)); }
 document.querySelectorAll("#novyTermin button").forEach(b => b.onclick = () => { novyTermin = b.dataset.term; $("novyDatum").value = ""; oznacTermin(); });
 $("novyDatum").onchange = () => { novyTermin = ""; oznacTermin(); };
