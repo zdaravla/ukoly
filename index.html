@@ -724,6 +724,8 @@ $("dlgOpak").addEventListener("close", () => {
   if (!Object.keys(zmena).length) return;
   zmenOpak(u, zmena); toast("Uloženo");
 });
+// tlačítka dialogů zavírají přímo (nespoléhat na odeslání formuláře – v některých prohlížečích/rámcích je blokováno)
+document.querySelectorAll("dialog form button[value]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); b.closest("dialog").close(b.value); }));
 $("pUkoly").onclick = () => { pohled = "ukoly"; ls.set("pohled", pohled); vykresli(); window.scrollTo(0, 0); };
 $("pOpak").onclick = () => { pohled = "opak"; ls.set("pohled", pohled); vykresli(); window.scrollTo(0, 0); };
 
